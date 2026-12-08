@@ -53,6 +53,10 @@ The goal is to keep reading, asking questions, and taking notes in one place. [`
 
 Use **Sections** in the sidebar to choose which analyses and visualizations appear.
 
+### Code layout and model input
+
+[`app.py`](app.py) holds the interface, lookups, and most prompts. [`core/`](core) holds PDF extraction, the chat prompt and quote checking, and the code that fetches papers and metadata; [`eval/`](eval) and [`tests/`](tests) hold the evaluation harness and tests. Extracted text goes directly to Gemini, up to a configured character limit (400,000 by default); there is no embedding index or retrieval step. Multi-paper comparisons first summarize each paper and compare those summaries. If the selected Gemini model is unavailable or out of quota, the app tries `gemini-flash-latest` and then `gemini-flash-lite-latest`.
+
 ## Requirements
 
 - Python 3.10 or newer
@@ -66,6 +70,12 @@ source .venv/bin/activate        # Windows: use python, then .venv\Scripts\activ
 pip install -r requirements.txt
 cp .env.example .env             # then put your key in .env
 ```
+
+### Local run notes
+
+Requires Python 3.10+. A Gemini API key is needed only for model features; without one you can still load papers and browse their text, figures, tables, references, key terms, citations, and charts.
+
+Set `GOOGLE_API_KEY` in `.env`. On Windows, use `python` instead of `python3` and activate with `.venv\Scripts\activate`. Open http://localhost:8501 and choose **Try a sample paper**, which downloads *Attention Is All You Need* from arXiv, to start without uploading a file. On Streamlit Community Cloud, configure the key in app secrets.
 
 ## Run
 
@@ -105,6 +115,12 @@ The app's look (colors, fonts, corner radius, status and chart colors) is set in
 such as section headings, focus outlines, and the reading width for generated text. Its colors
 are in `COLORS`, which repeats the theme's main values and adds a few of its own.
 
+## Where your data goes
+
+- With an API key set, the first 6,000 characters of a PDF or pasted text go to Gemini as soon as it is loaded, to read the title and authors. Text up to the character limit is sent when you use a model feature (summary, analysis, questions, chat, comparison, or study aids).
+- DOI and arXiv lookups contact arXiv, Crossref, Semantic Scholar, and any open-access PDF link those services return.
+- Papers and results are kept in the Streamlit session and are not written to disk by the app. Extracted key terms are also cached in the server process’s memory, shared by its sessions, until it restarts.
+
 ## Limitations
 
 - There is no OCR. PDFs or pasted text with fewer than 200 readable characters are refused, as are PDFs
@@ -117,6 +133,16 @@ are in `COLORS`, which repeats the theme's main values and adds a few of its own
   quota, overloaded, or unavailable, the app automatically retries with `gemini-flash-latest` and then
   `gemini-flash-lite-latest`. Preview and experimental models are hidden from the model list
   because they often have no free quota.
+
+### Limitations and checks
+
+- There is no text recognition (OCR). PDFs that need a password to open, and PDFs or pasted text with fewer than 200 readable characters, are refused.
+- Uploads and downloaded PDFs are limited to 50 MB, and 300 pages are read by default.
+- DOI lookup may return only an abstract, or nothing when neither an open PDF nor an abstract is available. Complex layouts can confuse extraction.
+- For a loaded PDF, the app warns about pages with almost no selectable text, unread pages past the limit, damaged files, images past the figure limit, failed table detection, and text left out of the model’s input. It does not catch everything: a scanned page with a readable header, garbled fractions, undecodable images, and references past 500 are not flagged, and the Compare view does not show these warnings for its PDFs.
+- The chat prompt asks the model to quote the passages it relies on. Each quote is matched against the extracted text and labelled as found, found on another page, or not found; an answer without quotes is labelled too. A matched quote shows the text is in the paper, not that the answer is right. Summaries, analyses, comparisons, and study aids are not checked this way.
+- Paper and metadata downloads are limited to public `http(s)` addresses, with each redirect rechecked and size and time limits. DNS rebinding is not blocked.
+- Gemini API quotas apply.
 
 ## Downloads
 
